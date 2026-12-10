@@ -45,9 +45,8 @@ resource "azurerm_function_app_flex_consumption" "order-api-func" {
   storage_access_key          = azurerm_storage_account.main.primary_access_key
 
   # En Flex el runtime va aquí, no en FUNCTIONS_WORKER_RUNTIME
-  runtime_name    = "python"
-  runtime_version = "3.11"
-
+  runtime_name           = "python"
+  runtime_version        = "3.11"
   maximum_instance_count = 40
   instance_memory_in_mb  = 2048
 
@@ -58,9 +57,61 @@ resource "azurerm_function_app_flex_consumption" "order-api-func" {
   site_config {
     application_insights_connection_string = azurerm_application_insights.app1_insights.connection_string
   }
+  app_settings = {
+    "FUNCTIONS_EXTENSION_VERSION"                = "3.11"
+    "FUNCTIONS_WORKER_RUNTIME"                   = "python"
+    "azureWebJobsStorage"                        = azurerm_storage_account.main.primary_connection_string
+    "APPINSIGHTS_INSTRUMENTATIONKEY"             = azurerm_application_insights.app1_insights.instrumentation_key
+    "APPINSIGHTS_CONNECTION_STRING"              = azurerm_application_insights.app1_insights.connection_string
+    "ApplicationInsightsAgent_EXTENSION_VERSION" = "~3"
+  }
 
   tags = {
     "course" = "serverless"
     "func"   = "${var.project_name}-api-${var.environment}"
+  }
+}
+
+data "azurerm_monitor_diagnostic_categories" "func" {
+  resource_id = azurerm_function_app_flex_consumption.order-api-func.id
+}
+
+locals {
+  desired_logs = toset([
+    "FunctionAppLogs",
+    "AppServiceConsoleLogs",
+    "AppServiceAppLogs",
+    "AppServiceHTTPLogs",
+    "AppServicePlatformLogs"
+  ])
+
+  available_logs = toset(data.azurerm_monitor_diagnostic_categories.func.log_category_types)
+  enabled_logs   = setintersection(local.desired_logs, local.available_logs)
+
+  desired_metrics = toset([
+    "AllMetrics"
+  ])
+
+  valid_metrics   = toset(data.azurerm_monitor_diagnostic_categories.func.metrics)
+  enabled_metrics = setintersection(local.desired_metrics, local.valid_metrics)
+}
+
+resource "azurerm_monitor_diagnostic_setting" "func_to_law" {
+  name                       = "${var.project_name}-${var.environment}-func-diagnostics"
+  target_resource_id         = azurerm_function_app_flex_consumption.order-api-func.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+
+  dynamic "enabled_log" {
+    for_each = local.enabled_logs
+    content {
+      category = enabled_log.value
+    }
+  }
+
+  dynamic "enabled_metric" {
+    for_each = local.enabled_metrics
+    content {
+      category = enabled_metric.value
+    }
   }
 }
