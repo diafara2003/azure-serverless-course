@@ -138,12 +138,31 @@ estar registrado en la suscripción. Si no lo está, `terraform plan` sale bien 
 | `Microsoft.Web` | App Service Plan, Function Apps |
 | `Microsoft.Storage` | Storage accounts |
 | `Microsoft.OperationalInsights` | Log Analytics Workspace |
-| `Microsoft.Insights` | Application Insights |
+| `Microsoft.Insights` | Application Insights, diagnostic settings |
+| `Microsoft.ServiceBus` | Service Bus namespace, colas |
+
+**Terraform los registra solo.** La lista está en `resource_providers_to_register`
+dentro del bloque `provider "azurerm"` de `provider.tf`. En cada `plan`/`apply` el
+provider registra los que falten; nunca des-registra, ni siquiera con
+`terraform destroy`. Esto requiere que la identidad que corre Terraform tenga
+permiso de registro sobre la suscripción (`*/register/action`, incluido en
+`Contributor` u `Owner` con scope de suscripción, como el service principal de
+abajo).
+
+Si agregas un tipo de recurso de un servicio nuevo y aparece
+`MissingSubscriptionRegistration`, el mensaje de error indica el namespace:
+agrégalo a la lista de `provider.tf` y a esta tabla.
+
+### Plan B: registro manual
+
+Si la identidad de Terraform no tiene permisos sobre la suscripción (por ejemplo,
+un service principal limitado a un resource group), el registro falla con 403.
+En ese caso alguien con permisos de suscripción lo hace una vez a mano.
 
 Para revisar el estado de todos:
 
 ```bash
-for ns in Microsoft.Web Microsoft.Storage Microsoft.OperationalInsights Microsoft.Insights; do
+for ns in Microsoft.Web Microsoft.Storage Microsoft.OperationalInsights Microsoft.Insights Microsoft.ServiceBus; do
   printf "%-32s %s\n" $ns "$(az provider show -n $ns --query registrationState -o tsv)"
 done
 ```
@@ -151,15 +170,10 @@ done
 Para registrar los que digan `NotRegistered`:
 
 ```bash
-az provider register --namespace Microsoft.Web --wait
-az provider register --namespace Microsoft.Storage --wait
-az provider register --namespace Microsoft.OperationalInsights --wait
-az provider register --namespace Microsoft.Insights --wait
+az provider register --namespace Microsoft.ServiceBus --wait   # repetir con cada namespace
 ```
 
 El registro es de la suscripción, no de un recurso: borrar recursos no lo deshace.
-Si agregas un tipo de recurso nuevo y aparece `MissingSubscriptionRegistration`,
-el mensaje de error indica el namespace: regístralo y agrégalo a esta tabla.
 
 ## Service principal para GitHub Actions (una sola vez)
 
