@@ -2,7 +2,9 @@
   "IsEncrypted": false,
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "python",
-    "AzureWebJobsStorage": "UseDevelopmentStorage=true"
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "SERVICE_BUS_CONNECTION_STRING": "",
+    "QUEUE_NAME": "orders-queue"
   },
   "Host": {
     "LocalHttpPort": 7072
