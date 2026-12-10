@@ -1,6 +1,8 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Azure.Messaging.ServiceBus;
+using Azure.Storage.Blobs;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 
@@ -11,13 +13,14 @@ public class ProcessOrderFunction(ILogger<ProcessOrderFunction> logger)
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     // Se ejecuta una vez por cada mensaje que llega a la cola.
-    //  - %QUEUE_NAME% y las conexiones salen de los app settings que define Terraform.
-    //  - Lo que devuelve el método se guarda como blob en %BlobContainerName%/{MessageId}.json.
+    //  - %QUEUE_NAME% y la conexión salen de los app settings que define Terraform.
+    //  - El comprobante se sube con el SDK de Storage a <BlobContainerName>/{MessageId}.json.
     //    Usar el MessageId como nombre hace que un reintento sobrescriba el mismo archivo
     //    en vez de crear un comprobante duplicado.
+    //  - No se completa el mensaje a mano: el runtime lo completa cuando el método termina
+    //    sin errores (autoCompleteMessages = true por defecto).
     [Function(nameof(ProcessOrderFunction))]
-    [BlobOutput("%BlobContainerName%/{MessageId}.json", Connection = "ReceiptsStorageConnectionString")]
-    public async Task<string> Run(
+    public async Task Run(
         [ServiceBusTrigger("%QUEUE_NAME%", Connection = "ServiceBusConnectionString")]
         ServiceBusReceivedMessage message)
     {
@@ -35,32 +38,24 @@ public class ProcessOrderFunction(ILogger<ProcessOrderFunction> logger)
             Items: order.Items,
             TotalAmount: order.TotalAmount);
 
+        var containerName = RequiredSetting("BlobContainerName");
+        var connectionString = RequiredSetting("ReceiptsStorageConnectionString");
+
+        var container = new BlobContainerClient(connectionString, containerName);
+        var blob = container.GetBlobClient($"{message.MessageId}.json"); // sin datos personales en el nombre
+
+        var json = JsonSerializer.Serialize(receipt, JsonOptions);
+        await blob.UploadAsync(new BinaryData(Encoding.UTF8.GetBytes(json)), overwrite: true);
+
         logger.LogInformation(
-            "Orden {MessageId} de {CustomerName} procesada: {ItemCount} ítems, total {TotalAmount}",
-            message.MessageId, order.CustomerName, order.Items.Count, order.TotalAmount);
-
-            //update to the blob
-            var blobName = Environment.GetEnvironmentVariable("BlobContainerName");
-            var blobConnectionString = Environment.GetEnvironmentVariable("ReceiptsStorageConnectionString");
-
-var blobServiceClient = new Azure.Storage.Blobs.BlobServiceClient(blobConnectionString);
-var blobContainerClient = blobServiceClient.GetBlobContainerClient(blobName);
-await blobContainerClient.CreateIfNotExistsAsync();
-
-
-var blobClient = $"order-{order.CustomerName}-{message.MessageId}.json";
-var blobClient = blobContainerClient.GetBlobClient(blobClient);
-
-using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(receipt, JsonOptions)))){
-    await blobClient.UploadAsync(stream, overwrite: true);
-}
-
-            //complete the message
-            await message.CompleteMessageAsync();
-
-      
-        return JsonSerializer.Serialize(receipt, JsonOptions);
+            "Orden {MessageId} procesada: {ItemCount} ítems, total {TotalAmount}. Comprobante {BlobName}",
+            message.MessageId, order.Items.Count, order.TotalAmount, blob.Name);
     }
+
+    // Falla con un mensaje claro si falta el app setting, en vez de un error confuso del SDK.
+    private static string RequiredSetting(string name) =>
+        Environment.GetEnvironmentVariable(name)
+        ?? throw new InvalidOperationException($"Falta el app setting '{name}'.");
 }
 
 // Forma del mensaje que publica order-api-function (los nombres siguen el JSON de la API).
