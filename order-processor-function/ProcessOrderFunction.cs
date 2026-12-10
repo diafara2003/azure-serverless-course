@@ -17,7 +17,7 @@ public class ProcessOrderFunction(ILogger<ProcessOrderFunction> logger)
     //    en vez de crear un comprobante duplicado.
     [Function(nameof(ProcessOrderFunction))]
     [BlobOutput("%BlobContainerName%/{MessageId}.json", Connection = "ReceiptsStorageConnectionString")]
-    public string Run(
+    public async Task<string> Run(
         [ServiceBusTrigger("%QUEUE_NAME%", Connection = "ServiceBusConnectionString")]
         ServiceBusReceivedMessage message)
     {
@@ -39,6 +39,26 @@ public class ProcessOrderFunction(ILogger<ProcessOrderFunction> logger)
             "Orden {MessageId} de {CustomerName} procesada: {ItemCount} ítems, total {TotalAmount}",
             message.MessageId, order.CustomerName, order.Items.Count, order.TotalAmount);
 
+            //update to the blob
+            var blobName = Environment.GetEnvironmentVariable("BlobContainerName");
+            var blobConnectionString = Environment.GetEnvironmentVariable("ReceiptsStorageConnectionString");
+
+var blobServiceClient = new Azure.Storage.Blobs.BlobServiceClient(blobConnectionString);
+var blobContainerClient = blobServiceClient.GetBlobContainerClient(blobName);
+await blobContainerClient.CreateIfNotExistsAsync();
+
+
+var blobClient = $"order-{order.CustomerName}-{message.MessageId}.json";
+var blobClient = blobContainerClient.GetBlobClient(blobClient);
+
+using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(receipt, JsonOptions)))){
+    await blobClient.UploadAsync(stream, overwrite: true);
+}
+
+            //complete the message
+            await message.CompleteMessageAsync();
+
+      
         return JsonSerializer.Serialize(receipt, JsonOptions);
     }
 }

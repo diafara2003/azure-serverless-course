@@ -60,6 +60,7 @@ resource "azurerm_function_app_flex_consumption" "order-api-func" {
    app_settings = {
     "SERVICE_BUS_CONNECTION_STRING" = azurerm_servicebus_namespace_authorization_rule.auth_rule.primary_connection_string
     "QUEUE_NAME"                    = azurerm_servicebus_queue.queue.name
+    "ReceiptStorageConnectionString"     = azurerm_storage_account.main.primary_connection_string
   }
 
 
