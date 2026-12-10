@@ -33,6 +33,14 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt
 
+            # Python no compila antes del deploy: sin este paso, un error de sintaxis
+            # (p. ej. de indentación) se despliega "en verde" y la app queda sin funciones (404).
+            # PYTHONPYCACHEPREFIX deja los .pyc fuera de la carpeta, para no subirlos en el paquete.
+            - name: Check Python syntax
+              env:
+                  PYTHONPYCACHEPREFIX: ${{ runner.temp }}/pycache
+              run: python -m compileall -q order-api-function
+
             # Autenticación con publish profile: requiere basic auth de SCM habilitada en la
             # Function App (webdeploy_publish_basic_authentication_enabled en Terraform).
             # Flex Consumption: sku flexconsumption + remote-build (Azure instala requirements.txt).

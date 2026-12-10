@@ -25,7 +25,7 @@ def order_trigger(req: func.HttpRequest) -> func.HttpResponse:
 
     try:
         with ServiceBusClient.from_connection_string(sb_connection_str) as client:
-           sender = client.get_queue_sender(queue_name=queue_name)
+            sender = client.get_queue_sender(queue_name=queue_name)
             with sender:
                 message = ServiceBusMessage(json.dumps(order_data))
                 sender.send_messages(message)
