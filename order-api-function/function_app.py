@@ -21,7 +21,7 @@ def order_trigger(req: func.HttpRequest) -> func.HttpResponse:
 
     # Get the Service Bus connection string from environment variables
     sb_connection_str = os.environ.get("SERVICE_BUS_CONNECTION_STRING")
-    queue_name = os.environ.get("QUEUE_NAME")
+    es = os.environ.get("QUEUE_NAME")
 
     try:
         with ServiceBusClient.from_connection_string(sb_connection_str) as client:
