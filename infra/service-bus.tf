@@ -14,7 +14,7 @@ resource "azurerm_servicebus_queue" "queue" {
   max_delivery_count = 10
 }
 
-resource "azurerm_servicebus_authorization_rule" "auth_rule" {
+resource "azurerm_servicesbuss_namespace_authorization_rule" "auth_rule" {
   name = "${var.project_name}-${var.environment}-auth01"
   namespace_id = azurerm_servicebus_namespace.name.id
   resource_group_name = azurerm_resource_group.main.name
