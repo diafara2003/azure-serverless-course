@@ -45,7 +45,7 @@ resource "azurerm_application_insights" "order_insights" {
 
 resource "azurerm_servicebus_namespace_authorization_rule" "listen_rule" {
     name="listen-rule"
-    namespace_id = azurerm_servicebus_namespace.namespace.id
+    namespace_id = azurerm_servicebus_namespace.name.id
     listen = true
 
 
