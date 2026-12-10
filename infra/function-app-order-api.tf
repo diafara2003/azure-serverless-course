@@ -57,14 +57,7 @@ resource "azurerm_function_app_flex_consumption" "order-api-func" {
   site_config {
     application_insights_connection_string = azurerm_application_insights.app1_insights.connection_string
   }
-  app_settings = {
-    "FUNCTIONS_EXTENSION_VERSION"                = "3.11"
-    "FUNCTIONS_WORKER_RUNTIME"                   = "python"
-    "azureWebJobsStorage"                        = azurerm_storage_account.main.primary_connection_string
-    "APPINSIGHTS_INSTRUMENTATIONKEY"             = azurerm_application_insights.app1_insights.instrumentation_key
-    "APPINSIGHTS_CONNECTION_STRING"              = azurerm_application_insights.app1_insights.connection_string
-    "ApplicationInsightsAgent_EXTENSION_VERSION" = "~3"
-  }
+
 
   tags = {
     "course" = "serverless"
