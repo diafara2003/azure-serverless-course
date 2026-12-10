@@ -1,0 +1,39 @@
+name: Deploy Order Processor function
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - 'order-processor-function/**'
+            - '.github/workflows/deploy-order-processor.yml'
+    workflow_dispatch: #allow manual excecution of the workflow
+
+jobs:
+    deploy-order-processor:
+        name: Deploy Order Processor function
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Set up .NET
+              uses: actions/setup-dotnet@v4
+              with:
+                  dotnet-version: '10.0.x'
+
+            # A diferencia de Python, .NET se compila aquí: si el código no compila,
+            # el workflow falla antes de desplegar.
+            - name: Publish
+              working-directory: order-processor-function
+              run: dotnet publish order-processor-function.csproj -c Release -o ./publish-output
+
+            # Autenticación con publish profile de order-system-process-dev-func01 (requiere
+            # webdeploy_publish_basic_authentication_enabled en Terraform).
+            # Flex Consumption: se sube el resultado de dotnet publish ya compilado, sin remote-build.
+            - name: Deploy function to azure
+              uses: azure/functions-action@v1
+              with:
+                  app-name: 'order-system-process-dev-func01'
+                  package: 'order-processor-function/publish-output'
+                  publish-profile: ${{ secrets.ORDER_PROCESSOR_AZURE_FUNCTION_APP_PUBLISH_PROFILE }}
+                  sku: flexconsumption

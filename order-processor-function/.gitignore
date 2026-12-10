@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+*.user
+# Contiene connection strings reales para probar en local: no se commitea.
+local.settings.json
